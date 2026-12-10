@@ -62,7 +62,7 @@ class GrowingIndexSet {
 
         index::ReaderCaps caps;
         std::unique_ptr<index::IGrowingIndex> owner;
-        // SCANN_DVR refines through the growing column; other connected
+        // DVR indexes (SCANN_DVR / IVF_RABITQ_DVR) refine through the growing column; other connected
         // families can release the column after a covering reader owns raw.
         bool source_backed{false};
         FieldIndexCapability capability;

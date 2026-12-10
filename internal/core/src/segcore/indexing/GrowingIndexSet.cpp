@@ -335,7 +335,7 @@ GrowingIndexSet::StageAppender(const FieldMeta& field_meta,
     build_params[knowhere::meta::NUM_BUILD_THREAD] =
         std::to_string(ResolveGrowingBuildThreadNum(segcore_config));
     const bool source_backed =
-        config.GetIndexType() == knowhere::IndexEnum::INDEX_FAISS_SCANN_DVR;
+        SegcoreConfig::is_dvr_dense_index(config.GetIndexType());
     // #52361: honour the configured interim index target engine version
     // instead of pinning the growing index to knowhere's current version.
     const auto version = segcore_config.get_interim_index_version();
