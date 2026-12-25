@@ -1153,20 +1153,24 @@ SegmentGrowingImpl::PublishGrowingIndexesThroughRawReady() {
 
     while (growing_index_feed_cursor_ < raw_ready_end) {
         if (!growing_index_pending_feed_end_.has_value()) {
-            auto next_end = std::min<int64_t>(
-                raw_ready_end, growing_index_feed_cursor_ + batch_rows);
+            int64_t next_end = raw_ready_end;
             auto pending_it =
                 pending_vector_inputs_.lower_bound(growing_index_feed_cursor_);
             if (pending_it != pending_vector_inputs_.end() &&
                 pending_it->first == growing_index_feed_cursor_) {
-                next_end = std::min(next_end, pending_it->second.row_end);
+                // Feed the entire contiguous staged vector batch in one call
+                // instead of slicing by chunkRows; non-vector owners (TEXT /
+                // scalar) still slice internally in FeedGrowingIndexRange.
+                next_end = std::min<int64_t>(raw_ready_end,
+                                             pending_it->second.row_end);
+            } else if (pending_it != pending_vector_inputs_.begin() &&
+                       std::prev(pending_it)->second.row_end >
+                           growing_index_feed_cursor_) {
+                next_end = std::min<int64_t>(
+                    raw_ready_end, std::prev(pending_it)->second.row_end);
             } else {
-                if (pending_it != pending_vector_inputs_.begin()) {
-                    const auto previous = std::prev(pending_it);
-                    if (previous->second.row_end > growing_index_feed_cursor_) {
-                        next_end = std::min(next_end, previous->second.row_end);
-                    }
-                }
+                next_end = std::min<int64_t>(
+                    raw_ready_end, growing_index_feed_cursor_ + batch_rows);
                 if (pending_it != pending_vector_inputs_.end()) {
                     next_end = std::min(next_end, pending_it->first);
                 }
