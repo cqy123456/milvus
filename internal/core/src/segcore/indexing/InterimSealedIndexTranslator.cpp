@@ -209,7 +209,10 @@ InterimSealedIndexTranslator::estimated_loading_usage(
     }
     const bool scann =
         index_type_ == knowhere::IndexEnum::INDEX_FAISS_SCANN_DVR;
-    if (!scann && index_type_ != knowhere::IndexEnum::INDEX_FAISS_IVFFLAT_CC) {
+    const bool ivf_rabitq =
+        index_type_ == knowhere::IndexEnum::INDEX_IVF_RABITQ_DVR;
+    if (!scann && !ivf_rabitq &&
+        index_type_ != knowhere::IndexEnum::INDEX_FAISS_IVFFLAT_CC) {
         const int64_t size = vec_data_->DataByteSize();
         return {{size, 0}, {size * 2, 0}};
     }
@@ -246,13 +249,7 @@ InterimSealedIndexTranslator::estimated_loading_usage(
                              : 0;
     int64_t resident = rows * fp32_bytes;
     int64_t scratch = (fp32 ? 0 : fp32_bytes) + (cosine ? fp32_bytes : 0);
-    if (scann) {
-        // Two 4-bit codes per byte, including a possible padded subvector.
-        const auto sub_dim = index::GetValueFromConfig<int64_t>(
-                                 build_config_, knowhere::indexparam::SUB_DIM)
-                                 .value();
-        AssertInfo(sub_dim > 0, "invalid interim ScaNN sub_dim");
-        const auto parts = upper_div(dim_, sub_dim);
+    if (scann || ivf_rabitq) {
         const auto refine =
             index::GetValueFromConfig<int>(build_config_,
                                            knowhere::indexparam::REFINE_TYPE)
@@ -264,10 +261,24 @@ InterimSealedIndexTranslator::estimated_loading_usage(
                    refine == knowhere::RefineType::BFLOAT16_QUANT) {
             refine_bytes = dim_ * 2;
         }
-        const auto encoded = upper_div(parts, 2) + refine_bytes;
+        int64_t coarse_bytes = 0;
+        if (scann) {
+            // Two 4-bit codes per byte, including a possible padded subvector.
+            const auto sub_dim = index::GetValueFromConfig<int64_t>(
+                                     build_config_, knowhere::indexparam::SUB_DIM)
+                                     .value();
+            AssertInfo(sub_dim > 0, "invalid interim ScaNN sub_dim");
+            const auto parts = upper_div(dim_, sub_dim);
+            coarse_bytes = upper_div(parts, 2);
+            scratch = 2 * fp32_bytes;
+        } else {
+            // RBQ1 stores 1 bit/dim plus ~16 bytes of per-vector metadata.
+            coarse_bytes = upper_div(dim_, 8) + 16;
+            scratch = cosine ? row_bytes : 0;
+        }
+        const auto encoded = coarse_bytes + refine_bytes;
         resident =
             rows * (encoded + sizeof(int64_t) + (cosine ? sizeof(float) : 0));
-        scratch = 2 * fp32_bytes;
     }
 
     // Budget a full Add chunk without relying on backend batching.
