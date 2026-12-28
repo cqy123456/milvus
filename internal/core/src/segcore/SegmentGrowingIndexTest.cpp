@@ -3881,8 +3881,8 @@ TEST(GrowingIndexFeedBatchTest,
             {{"dim", std::to_string(dim)}});
         auto index_meta = std::make_shared<CollectionIndexMeta>(
             2000,
-            std::map<FieldId, FieldIndexMeta>{
-                {vec, vec_meta}, {nullable_vec, nullable_meta}});
+            std::map<FieldId, FieldIndexMeta>{{vec, vec_meta},
+                                              {nullable_vec, nullable_meta}});
 
         auto segment = CreateGrowingSegment(schema, index_meta, 1, config);
         auto* segment_impl = dynamic_cast<SegmentGrowingImpl*>(segment.get());
@@ -3896,8 +3896,8 @@ TEST(GrowingIndexFeedBatchTest,
             for (const auto& field : dataset.raw_->fields_data()) {
                 if (field.field_id() == nullable_vec.get()) {
                     const auto& valid_data = GetFieldDataRowValidData(field);
-                    expected_nullable_valid += std::count(
-                        valid_data.begin(), valid_data.end(), true);
+                    expected_nullable_valid +=
+                        std::count(valid_data.begin(), valid_data.end(), true);
                 }
             }
             auto offset = segment->PreInsert(batch_rows);
@@ -3936,8 +3936,8 @@ TEST(GrowingIndexFeedBatchTest,
         auto vec_col = last_batch.get_col<float>(vec);
         auto raw_group = CreatePlaceholderGroupFromBlob(
             1, dim, vec_col.data() + probe_in_batch * dim);
-        auto ph = ParsePlaceholderGroup(
-            plan.get(), raw_group.SerializeAsString());
+        auto ph =
+            ParsePlaceholderGroup(plan.get(), raw_group.SerializeAsString());
         auto sr = segment->Search(plan.get(), ph.get(), 1000000);
         ASSERT_EQ(sr->seg_offsets_.size(), 5);
         EXPECT_EQ(sr->seg_offsets_[0], 2 * batch_rows + probe_in_batch);
@@ -4012,8 +4012,8 @@ TEST(GrowingIndexFeedBatchTest,
         auto vec_col = last_batch.get_col<float>(vec);
         auto raw_group = CreatePlaceholderGroupFromBlob(
             1, dim, vec_col.data() + probe_in_batch * dim);
-        auto ph = ParsePlaceholderGroup(
-            plan.get(), raw_group.SerializeAsString());
+        auto ph =
+            ParsePlaceholderGroup(plan.get(), raw_group.SerializeAsString());
         auto sr = segment->Search(plan.get(), ph.get(), 1000000);
         ASSERT_EQ(sr->seg_offsets_.size(), 5);
         EXPECT_EQ(sr->seg_offsets_[0], batch_rows + probe_in_batch);
